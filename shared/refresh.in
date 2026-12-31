@@ -50,7 +50,11 @@ refresh() {
     P=${P:-$H}
     if [ -n "$P" ] && [ "$P" != DIRECT ]; then export https_proxy=$P http_proxy=$P; fi
 
-    get "$URL/deb/InRelease" "$W/InRelease" 20000 120 && get "$URL/deb/Packages" "$W/Packages" 5000000 300 || { say "the lists could not be fetched"; return 1; }
+    # Often the first thing that goes through a Tor qube that has only just
+    # started, so once more after a while.
+    get "$URL/deb/InRelease" "$W/InRelease" 20000 120 || [ "$PROTO" != "=https" ] || sleep 20
+    [ -e "$W/InRelease" ] || get "$URL/deb/InRelease" "$W/InRelease" 20000 120 || { say "the lists could not be fetched"; return 1; }
+    get "$URL/deb/Packages" "$W/Packages" 5000000 300 || { say "the lists could not be fetched"; return 1; }
     said=$(gpgv --keyring "$HERE/key.gpg" --status-fd 1 --output "$W/Release" "$W/InRelease" 2> /dev/null) &&
         ! grep -Eq '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG) ' <<< "$said" &&
         grep -q "^\[GNUPG:\] VALIDSIG .*$KEY\$" <<< "$said" || { say "THE SIGNATURE OF THE LISTS IS NOT GOOD"; return 1; }
