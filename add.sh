@@ -46,7 +46,7 @@ take InRelease 20000
 take Packages 5000000
 [ "$(gpg --show-keys --with-colons key.asc 2> /dev/null | sed -n 's/^fpr:*\([0-9A-F]*\):$/\1/p')" = "$key" ] || die "the key that is published is not $key"
 gpg --dearmor < key.asc > key.gpg
-gpgv --keyring ./key.gpg --status-fd 1 --output Release InRelease 2> /dev/null | grep -q "^\[GNUPG:\] VALIDSIG .*$key\$" || die "the lists have no good signature"
+gpgv --keyring ./key.gpg --status-fd 1 --output Release InRelease > said 2> /dev/null && grep -q "^\[GNUPG:\] VALIDSIG .*$key\$" said || die "the lists have no good signature"
 grep -q "^ $(sum Packages) [0-9]* Packages\$" Release || die "the lists do not belong together"
 # the newest version, and the hash of its deb
 read -r version hash < <(awk -v n=$N '/^$/ { if (p == n) print v, h; p = "" } $1 == "Package:" { p = $2 } $1 == "Version:" { v = $2 } $1 == "SHA256:" { h = $2 }' Packages | sort -V | tail -n 1) || die "there is no $N in the lists"
