@@ -52,6 +52,7 @@ in_ $B 'cd ~/w && shared/make.sh package-key.asc new' > /dev/null
 home=$(in_ $B 'echo ~/w')
 check "it says no" not sh -c "echo n | '$G/key-qube.sh' sign $B $home/new $home/site $K > said 2>&1"
 check "  since nothing was agreed to" grep -q "nothing signed" said
+sleep 1       # its directory has the time in its name
 "$G/key-qube.sh" sign $B "$home/new" "$home/site" $K <<< y | tee said
 site=$(sed -n "s/^The signed site is in $B://p" said)
 check "there is a signed site" test -n "$site"
