@@ -7,6 +7,7 @@ and [Liteqube](https://github.com/arkenoi/liteqube). **Nothing is published yet.
 |---|---|
 | `shared/make.sh` | makes `arkenoi-qubes-repo`, the package that knows this repository's address and key: a deb for Debian templates, an rpm for dom0 |
 | `key-qube.sh` | in dom0: makes the qube without a network that has the key, and signs there |
+| `first-release.sh` | in dom0, once: the key, `arkenoi-qubes-repo` with it, and the first signed packages, in one go |
 | `sign.sh` | runs in that qube: signs new packages, checks the ones that are there, writes the lists |
 | `publish.sh` | in a qube with a network: brings the result to GitHub, and what is there back |
 | `test/run.sh` | all of it with a throwaway key, in containers with Debian and Fedora |

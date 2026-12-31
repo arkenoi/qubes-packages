@@ -22,3 +22,4 @@ jobs:
       - run: |
           sudo mkdir -p /run/qubes; sudo touch /run/qubes/persistent-full
           sudo bash -c 'W=$(mktemp -d /tmp/oq.XXXXXX); export Q=$W/q; mkdir -p $Q/debian; . test/stand-ins.sh; test/on-qubes.sh debian'
+          sudo test/first-release.sh
