@@ -10,6 +10,7 @@ and [Liteqube](https://github.com/arkenoi/liteqube). **Nothing is published yet.
 | `first-release.sh` | in dom0, once: the key, `arkenoi-qubes-repo` with it, and the first signed packages, in one go |
 | `sign.sh` | runs in that qube: signs new packages, checks the ones that are there, writes the lists |
 | `publish.sh` | in a qube with a network: brings the result to GitHub, and what is there back |
+| `add.sh` | in dom0 of whoever wants our packages: adds the repository to a template and to dom0 |
 | `test/run.sh` | all of it with a throwaway key, in containers with Debian and Fedora |
 
 A release:

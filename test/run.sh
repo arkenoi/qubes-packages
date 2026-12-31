@@ -78,6 +78,9 @@ put "$W/site2"
 docker exec template bash /test/template.sh second
 docker exec dom0 bash /test/dom0.sh second
 
+echo "== add.sh"
+W=$W "$G/test/add.sh" "$K"
+
 echo "== old versions go"
 for v in 1.11 1.12; do other $v "$W/new3"; done
 "$G/sign.sh" "$K" "$W/new3" "$W/site2"
