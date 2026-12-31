@@ -102,6 +102,6 @@ fi
 %config(noreplace) /etc/yum.repos.d/$NAME.repo
 $K
 S
-rpmbuild -bb --quiet --define "_topdir $W/rpm" "$W/$NAME.spec"
+rpmbuild -bb --quiet --dbpath "$W/db" --define "_topdir $W/rpm" "$W/$NAME.spec"
 cp "$W"/rpm/RPMS/noarch/*.rpm "$out/"
 ls -l "$out"
