@@ -102,6 +102,8 @@ fi
 %config(noreplace) /etc/yum.repos.d/$NAME.repo
 $K
 S
-rpmbuild -bb --quiet --dbpath "$W/db" --define "_topdir $W/rpm" "$W/$NAME.spec"
+# a normal user cannot open the machine's list of rpms, and none is needed; programs that rpmbuild starts look here, too
+echo "%_dbpath $W/db" > "$W/.rpmmacros"
+HOME=$W rpmbuild -bb --quiet --dbpath "$W/db" --define "_topdir $W/rpm" "$W/$NAME.spec"
 cp "$W"/rpm/RPMS/noarch/*.rpm "$out/"
 ls -l "$out"

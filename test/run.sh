@@ -55,6 +55,10 @@ gpg --armor --export "$K" > "$W/key.asc"
 "$G/shared/make.sh" "$W/key.asc" "$W/new1"
 "$G/test/key-qube.sh" "$W/new1"
 
+echo "== the same package, made by a normal user of Debian"
+docker run --rm -v "$G/shared:/shared:ro" -v "$W/key.asc:/key.asc:ro" debian:trixie bash -c '{ apt-get -q update && apt-get -yq install --no-install-recommends rpm gpg; } > /dev/null 2>&1
+    useradd -m u && runuser -u u -- /shared/make.sh /key.asc /home/u/out > /tmp/said 2>&1; cat /tmp/said; ls /home/u/out/*.rpm && ! grep -i error /tmp/said'
+
 echo "== published for the first time, and again"
 if "$G/publish.sh" get "$W/none"; then exit 1; fi
 other 1.9 "$W/new1"
@@ -77,6 +81,9 @@ echo "== a new version"
 put "$W/site2"
 docker exec template bash /test/template.sh second
 docker exec dom0 bash /test/dom0.sh second
+
+echo "== add.sh"
+W=$W "$G/test/add.sh" "$K"
 
 echo "== old versions go"
 for v in 1.11 1.12; do other $v "$W/new3"; done

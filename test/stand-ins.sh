@@ -13,6 +13,9 @@ S
 stub qvm-clone << 'S'
 mkdir "$Q/$2" && echo fw > "$Q/$2/netvm"
 S
+stub qvm-ls << 'S'
+ls "$Q"
+S
 stub qvm-remove << 'S'
 [ ! -e "$Q/${!#}/running" ] && rm -r "$Q/${!#}"
 S

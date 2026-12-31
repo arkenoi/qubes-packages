@@ -66,6 +66,9 @@ case $1 in
             git diff --cached --quiet || git commit -q -m "Lists of $(sed -n 's/^Date: //p' deb/InRelease)"
             git push -q origin $BRANCH
         )
+        # GitHub shows the branch only once it is told to
+        gh api "repos/$REPO/pages" > /dev/null 2>&1 ||
+            gh api -X POST "repos/$REPO/pages" -f "source[branch]=$BRANCH" -f "source[path]=/" > /dev/null
         echo "the lists are published"
         while read -r n _; do
             [ -e "$site/deb/$n" ] || [ -e "$site/rpm/$n" ] || { echo "goes: $n"; gh release delete-asset $TAG "$n" --repo "$REPO" --yes; }

@@ -26,7 +26,8 @@ gpg --show-keys --with-colons package-key.asc | grep -q "^fpr:*$key:"
 ! grep -q PRIVATE package-key.asc
 ok "a qube without a network, and its key"
 fails "there is a qube package-key already" ./key-qube.sh make debian
-ok "an existing one stays"
+[ "$(./key-qube.sh key)" = "$(cat package-key.asc)" ]
+ok "an existing one stays, and tells its public key"
 
 fails "nothing signed" ./key-qube.sh sign build "$P" "$S" <<< n
 [ -z "$(ls -d "$S".signed-* 2> /dev/null)" ]

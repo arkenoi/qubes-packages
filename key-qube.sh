@@ -5,7 +5,10 @@
 #   key-qube.sh make TEMPLATE [NAME]
 #       Makes the qube, "package-key" if no NAME is given, and its key.
 #       TEMPLATE is a plain Debian one, not Liteqube's debian-core, which
-#       clears homes; it gets rpm and createrepo-c, if it lacks them. The public key is then in ./package-key.asc
+#       clears homes; it gets rpm and createrepo-c, if it lacks them. The
+#       public key is then in ./package-key.asc
+#   key-qube.sh key [NAME]
+#       Prints the public key again.
 #   key-qube.sh sign QUBE PACKAGES SITE [NAME]
 #       Signs the packages in the directory PACKAGES of QUBE. SITE is there as
 #       well: what is published now, or nothing yet (see sign.sh). Shows the
@@ -34,7 +37,9 @@ make() {
     ! qvm-check --quiet "$name" 2> /dev/null || die "there is a qube $name already"
     qvm-check --quiet "$template" 2> /dev/null || die "there is no template $template"
     if ! ask -u root "$template" "$TOOLS"; then
-        ask -u root "$template" 'apt-get -q update && apt-get -yq install --no-install-recommends rpm createrepo-c gpg gpg-agent' | show
+        echo "installing rpm and createrepo-c in $template, about a minute"
+        # Qubes' own look for updates after it lists all that wait there; it installs none of them
+        ask -u root "$template" 'export DEBIAN_FRONTEND=noninteractive; L=/var/tmp/key-qube.log; { apt-get -q update && apt-get -yq install --no-install-recommends rpm createrepo-c gpg gpg-agent; } > $L 2>&1 && rm $L || { tail -n 30 $L; false; }' | show || true
         ask -u root "$template" "$TOOLS" || die "the tools could not be installed in $template"
     fi
     qvm-shutdown --wait "$template"     # what is new in it can be used when it is off
@@ -55,10 +60,19 @@ make() {
     echo "Its public part is in $PWD/package-key.asc. Now make a backup of $name."
 }
 
+made() { key=$(qvm-features "$1" $MARK) && [[ $key =~ ^[0-9A-F]{40}$ ]] || die "$1 was not made by this script"; }
+
+key() {
+    local name=${1:-package-key} key
+    made "$name"
+    ask "$name" "gpg --armor --export $key"
+    qvm-shutdown --wait "$name"
+}
+
 sign() {
     local qube=$1 packages=$2 site=$3 name=${4:-package-key} key net number answer w
     plain "$packages"; plain "$site"
-    key=$(qvm-features "$name" $MARK) && [[ $key =~ ^[0-9A-F]{40}$ ]] || die "$name was not made by this script"
+    made "$name"
     net=$(qvm-prefs "$name" netvm)
     [[ $net = '' || $net = None ]] || die "$name has a network now: nothing is signed"
     number=$(date +%s)
@@ -80,6 +94,7 @@ sign() {
 
 case ${1-}:$# in
     make:[23]) shift; make "$@" ;;
+    key:[12]) shift; key "$@" ;;
     sign:[45]) shift; sign "$@" ;;
     *) usage ;;
 esac
