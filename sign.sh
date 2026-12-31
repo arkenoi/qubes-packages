@@ -16,7 +16,7 @@
 # Needs gpg, dpkg-deb, rpm (rpmsign), createrepo_c.
 set -euo pipefail
 shopt -s nullglob
-export LC_ALL=C
+export LC_ALL=C GPG_TTY=/dev/null      # rpmsign would complain that there is no terminal; the key has no password
 KEEP=3
 FILES=${FILES:-https://github.com/arkenoi/qubes-packages/releases/download/packages}
 [ $# = 3 ] || { sed -n '2,/^set /s/^# \{0,1\}//p' "$0"; exit 2; }

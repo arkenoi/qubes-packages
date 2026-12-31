@@ -53,7 +53,7 @@ trap end EXIT
 cd "$W"
 echo "== the key"
 if there $KEY; then "$HERE/key-qube.sh" key $KEY > package-key.asc
-else "$HERE/key-qube.sh" make "$template" $KEY; fi
+else "$HERE/key-qube.sh" make "$template" $KEY | grep -v "^Its public part"; fi
 [ -s package-key.asc ] || die "there is no public key"
 
 echo "== the packages"
