@@ -19,8 +19,8 @@ die() { echo "publish.sh: $*" >&2; exit 1; }
 site=$(realpath -m "$2")
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
-# "NAME SIZE" of each package that is up
-up() { gh api --paginate "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.size)"'; }
+# "NAME SHA256" of each package that is up
+up() { gh api --paginate "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | select(.state == "uploaded") | "\(.name) \(.digest)"'; }
 lists() { git clone -q --depth 1 --branch $BRANCH "$REMOTE" "$W/lists" 2> /dev/null; }
 
 case $1 in
@@ -47,9 +47,9 @@ case $1 in
             gh release create $TAG --repo "$REPO" --title "Packages" --notes "Signed packages; apt and dnf fetch them from here. How to use them is in the README."
         up > "$W/up"
         for f in "$site"/deb/*.deb "$site"/rpm/*.rpm; do
-            n=${f##*/} size=$(stat -c %s "$f")
+            n=${f##*/} sum=sha256:$(sha256sum < "$f" | cut -d' ' -f1)
             there=$(awk -v n="$n" '$1 == n { print $2 }' "$W/up")
-            if [ "$there" = "$size" ]; then continue; fi
+            if [ "$there" = "$sum" ]; then continue; fi
             [ -z "$there" ] || die "$n is published already, and is another one"
             echo "up: $n"
             gh release upload $TAG "$f" --repo "$REPO"

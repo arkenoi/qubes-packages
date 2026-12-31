@@ -20,7 +20,7 @@ cat > "$W/bin/gh" <<'S'
 #!/bin/bash
 set -e
 case "$1 $2" in
-    "api --paginate") for f in "$ASSETS"/*; do [ ! -e "$f" ] || echo "${f##*/} $(stat -c %s "$f")"; done ;;
+    "api --paginate") for f in "$ASSETS"/*; do [ ! -e "$f" ] || echo "${f##*/} sha256:$(sha256sum < "$f" | cut -d" " -f1)"; done ;;
     "api "*) [ -e "$ASSETS" ] ;;
     "release upload") cp "$4" "$ASSETS/" ;;
     "release delete-asset") rm "$ASSETS/$4" ;;
@@ -84,7 +84,7 @@ for v in 1.11 1.12; do other $v "$W/new3"; done
 put "$W/site2"
 [ "$(cd "$ASSETS" && ls other_* | sort -V | paste -sd ' ')" = "other_1.10_all.deb other_1.11_all.deb other_1.12_all.deb" ]
 printf x >> "$W/site2/deb/other_1.12_all.deb"
-if put "$W/site2"; then echo "published another file under an old name"; exit 1; fi
+if "$G/publish.sh" put "$W/site2"; then echo "published another file under an old name"; exit 1; fi
 
 echo "== what must not get in"
 docker exec template bash /test/template.sh bad
