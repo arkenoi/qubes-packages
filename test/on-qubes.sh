@@ -29,6 +29,7 @@ n=0
 check() { local what=$1; shift; if "$@"; then n=$((n + 1)); echo "ok   $what"; else echo "FAIL $what (the qubes stay, see: $0 remove)"; exit 1; fi; }
 not() { ! "$@"; }
 W=$(mktemp -d)
+trap 'rm -rf "$W"' EXIT
 cd "$W"
 
 echo "== the key's qube"

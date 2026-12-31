@@ -33,7 +33,7 @@ export PATH=$W/bin:$PATH
 git config --global user.name test; git config --global user.email test@example.invalid
 git config --global --add safe.directory '*'
 git init -q --bare "$REMOTE"
-(cd "$W/www" && exec python3 -m http.server 8000 --bind "$host") > "$W/http.log" 2>&1 &
+(cd "$W/www" && exec python3 "$G/test/server.py" "$host" 8000) > "$W/http.log" 2>&1 &
 trap "kill $!" EXIT
 put() { "$G/publish.sh" put "$1"; find "$W/www/site" -mindepth 1 -delete; git -C "$REMOTE" archive gh-pages | tar -C "$W/www/site" -xf -; }
 
