@@ -12,7 +12,9 @@ printf '#!/bin/bash\n[ "$1 $2" = "added klass" ] && echo TemplateVM\n' > "$W/add
 printf '#!/bin/bash\nexit 1\n' > "$W/addbin/qvm-check"
 printf '#!/bin/bash\necho "$*" >> %s\n' "$W/addbin/off" > "$W/addbin/qvm-shutdown"
 printf '#!/bin/bash\n[ "$*" = "--pass-io --no-gui -u root added $6" ] && exec docker exec -i added sh -c "$6"\n' > "$W/addbin/qvm-run"
-chmod +x "$W"/addbin/qvm-*
+# rpm does not know that this machine has a shell
+printf '#!/bin/bash\n[ "$1 $2" != "rpm -U" ] || set -- rpm --nodeps "${@:2}"\nexec "$@"\n' > "$W/addbin/sudo"
+chmod +x "$W"/addbin/*
 export PATH=$W/addbin:$PATH
 no() { local what=$1; if "$G/add.sh" "${2-$key}" added > "$W/said" 2>&1 || ! grep "$what" "$W/said"; then cat "$W/said"; exit 1; fi; [ ! -e /etc/yum.repos.d/$N.repo ]; ! docker exec added dpkg -s $N > /dev/null 2>&1; }
 no "is not 0123" 0123456789012345678901234567890123456789
