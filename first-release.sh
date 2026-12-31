@@ -31,7 +31,7 @@ if [ -z "$template" ]; then
         if grep -qx "$t" <<< "$all"; then template=$t; break; fi
     done
 fi
-[ -n "$template" ] || die "there is no usual Debian template; name one: first-release.sh $qube $dir TEMPLATE"
+[ -n "$template" ] || die "there is no usual Debian template; name a plain Debian 13 one at the end. There are:" $all
 there "$template" || die "there is no template $template"
 
 cat <<T
