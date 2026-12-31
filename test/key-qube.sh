@@ -1,7 +1,6 @@
 #!/bin/bash
-# key-qube.sh with stand-ins for Qubes' commands: a qube is a directory, and
-# what runs in it runs here with that as its home. Everything else is real, so
-# this needs what sign.sh needs. PACKAGES has at least one deb or rpm.
+# key-qube.sh with stand-ins for Qubes' commands (stand-ins.sh). Everything else
+# is real, so this needs what sign.sh needs. PACKAGES has at least one deb or rpm.
 #
 #   key-qube.sh PACKAGES
 set -euo pipefail
@@ -11,28 +10,7 @@ W=$(mktemp -d /tmp/kq.XXXXXX)       # short: gpg-agent's socket is in there
 export Q=$W/q
 mkdir -p "$W/bin" "$Q/debian" "$Q/build" "$W/dom0"
 cp "${SCRIPTS:-$G}"/{key-qube,sign}.sh "$W/dom0/"
-stub() { { echo '#!/bin/bash'; cat; } > "$W/bin/$1"; chmod +x "$W/bin/$1"; }
-stub qvm-check << 'S'
-[ -d "$Q/${!#}" ]
-S
-stub qvm-create << 'S'
-mkdir "$Q/${!#}" && echo fw > "$Q/${!#}/netvm"
-S
-stub qvm-shutdown << 'S'
-echo "off ${!#}" >> "$Q/log"
-S
-stub qvm-prefs << 'S'
-if [ $# = 3 ]; then echo "$3" > "$Q/$1/$2"; else cat "$Q/$1/$2"; fi
-S
-stub qvm-features << 'S'
-if [ $# = 3 ]; then echo "$3" > "$Q/$1/feature-$2"; else cat "$Q/$1/feature-$2" 2> /dev/null; fi
-S
-stub qvm-run << 'S'
-while [[ $1 = -* ]]; do if [ "$1" = -u ]; then shift; fi; shift; done
-[ -d "$Q/$1" ] || exit 1
-cd "$Q/$1" && HOME=$Q/$1 GNUPGHOME= exec env -u GNUPGHOME bash -c "$2"
-S
-export PATH=$W/bin:$PATH
+. "$G/test/stand-ins.sh"
 cd "$W/dom0"
 n=0
 ok() { n=$((n + 1)); echo "ok $n - $1"; }

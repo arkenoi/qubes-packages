@@ -4,8 +4,8 @@
 #
 #   key-qube.sh make TEMPLATE [NAME]
 #       Makes the qube, "package-key" if no NAME is given, and its key.
-#       TEMPLATE is a Debian one; it gets rpm and createrepo-c, if it lacks
-#       them. The public key is then in ./package-key.asc
+#       TEMPLATE is a plain Debian one, not Liteqube's debian-core, which
+#       clears homes; it gets rpm and createrepo-c, if it lacks them. The public key is then in ./package-key.asc
 #   key-qube.sh sign QUBE PACKAGES SITE [NAME]
 #       Signs the packages in the directory PACKAGES of QUBE. SITE is there as
 #       well: what is published now, or nothing yet (see sign.sh). Shows the
@@ -26,6 +26,8 @@ show() { LC_ALL=C tr -cd 'A-Za-z0-9._+~/:=, \n-'; }
 plain() { [[ $1 =~ ^/[A-Za-z0-9][A-Za-z0-9/._-]*$ && $1 != *..* ]] || die "not a plain absolute path: $1"; }
 TOOLS='for t in rpmsign createrepo_c gpg gpg-agent dpkg-deb; do command -v $t > /dev/null || exit 1; done'
 
+key_of() { ask "$1" "gpg --batch --list-secret-keys --with-colons 2> /dev/null | sed -n 's/^fpr:*\([0-9A-F]*\):\$/\1/p' | head -n 1"; }
+
 make() {
     local template=$1 name=${2:-package-key} key
     [ -s "$HERE/sign.sh" ] || die "sign.sh has to be beside this script"
@@ -41,9 +43,12 @@ make() {
     in_qube "$name" 'mkdir -p ~/bin && cat > ~/bin/sign.sh && chmod 0755 ~/bin/sign.sh' < "$HERE/sign.sh"
     # It does not expire: once it had, dom0 and the template would refuse updates.
     ask "$name" 'printf "%%no-protection\nKey-Type: eddsa\nKey-Curve: ed25519\nKey-Usage: sign\nName-Real: Packages for Qubes OS\nExpire-Date: 0\n%%commit\n" | gpg --batch --quiet --gen-key 2> /dev/null'
-    key=$(ask "$name" "gpg --batch --list-secret-keys --with-colons | sed -n 's/^fpr:*\([0-9A-F]*\):\$/\1/p' | head -n 1")
+    key=$(key_of "$name")
     [[ $key =~ ^[0-9A-F]{40}$ ]] || die "$name has made no key"
     ask "$name" "gpg --armor --export $key" > package-key.asc
+    qvm-shutdown --wait "$name"
+    # some templates clear the home at each start
+    [ "$(key_of "$name")" = "$key" ] || die "$name forgets its key when it is off: take another template"
     qvm-features "$name" $MARK "$key"
     qvm-shutdown --wait "$name"
     echo "$name has the key $key"
