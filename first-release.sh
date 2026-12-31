@@ -26,8 +26,9 @@ there "$qube" || die "there is no qube $qube"
 in_ "$qube" "ls $dir/new/*.deb $dir/new/*.rpm > /dev/null && [ ! -e $dir/site ]" < /dev/null || die "$qube:$dir has to have packages in new, and no site yet"
 ! there $B || die "there is a qube $B already; if a run that failed has left it: qvm-remove $B"
 if [ -z "$template" ]; then
+    all=$(qvm-ls --raw-list --class TemplateVM)
     for t in debian-13-xfce debian-13 debian-13-gnome debian-13-minimal; do
-        if qvm-ls --raw-list --class TemplateVM | grep -qx "$t"; then template=$t; break; fi
+        if grep -qx "$t" <<< "$all"; then template=$t; break; fi
     done
 fi
 [ -n "$template" ] || die "there is no usual Debian template; name one: first-release.sh $qube $dir TEMPLATE"
