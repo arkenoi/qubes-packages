@@ -1,0 +1,116 @@
+#!/bin/bash
+# Fetches and checks the lists of our repository, each time before apt refreshes
+# its own. What can go wrong here must not keep Debian's updates from the
+# template, and apt itself would stop at a server that does not answer. So apt
+# only ever sees what is in /var/lib/arkenoi-qubes-repo, and this always ends
+# well: after a failure, the lists from before stay.
+#
+# New versions of what is installed are fetched here as well, before apt hears of
+# them. For anything else apt goes to GitHub by itself (see the file mirrors).
+set -euo pipefail
+export LC_ALL=C TZ=UTC
+HERE=/usr/lib/arkenoi-qubes-repo
+STATE=/var/lib/arkenoi-qubes-repo
+URL=@URL@
+FILES=@FILES@
+KEY=@KEY@
+PROTO=${ARKENOI_PROTO:-=https}      # for tests
+KEEP_FREE_MIB=1000
+W=$STATE/work
+say() { echo "arkenoi-qubes-repo: $*"; }
+# get URL FILE BYTES SECONDS
+# Over Tor a download often breaks off. curl does not count that as something to
+# try again, so this does, and goes on where it broke off: until SECONDS are over,
+# or until four tries in a row have brought nothing.
+get() {
+    local end=$((SECONDS + $4)) idle=0 size=0 now rc code
+    rm -f "$2"
+    while :; do
+        rc=0
+        code=$(curl --silent --show-error --fail --location --proto "$PROTO" --proto-redir "$PROTO" --connect-timeout 60 --max-filesize "$3" \
+            --max-time $((end - SECONDS)) --continue-at - --write-out '%{http_code}' --output "$2" "$1") || rc=$?
+        case $rc in
+            0) return 0 ;;
+            22) [[ $code == 5?? || $code == 408 || $code == 429 ]] || return 1 ;;   # the server does not have it
+            33 | 36) rm -f "$2" ;;                                                  # the server can only send all of it
+            5 | 6 | 7 | 16 | 18 | 28 | 35 | 52 | 55 | 56 | 92 | 95 | 96 | 97) ;;      # the network
+            *) return 1 ;;
+        esac
+        now=$(stat -c %s "$2" 2> /dev/null || echo 0)
+        if [ "$now" -gt "$size" ]; then idle=0; else idle=$((idle + 1)); fi
+        size=$now
+        [ $idle -lt 4 ] && [ $((end - SECONDS)) -gt $((idle * 5 + 5)) ] || return 1
+        sleep $((idle * 5 + 1))
+    done
+}
+sum() { sha256sum < "$1" | cut -d' ' -f1; }
+day() { date -d "$(sed -n 's/^Date: //p' "$1")" +%s; }
+
+# release PACKAGES DATE: what apt reads first. It is made here, since apt stops
+# when the origin or the label of a repository changes.
+release() { printf 'Origin: arkenoi\nLabel: Packages for Qubes OS\nSuite: stable\nDate: %s\nSHA256:\n %s %s Packages\n' "$2" "$(sum "$1")" "$(stat -c %s "$1")"; }
+
+prepare() {
+    mkdir -p "$STATE/repo"
+    if [ ! -e "$STATE/repo/Release" ]; then
+        : > "$STATE/repo/Packages"
+        release "$STATE/repo/Packages" "Thu, 01 Jan 1970 00:00:00 +0000" > "$STATE/repo/Release"
+    fi
+}
+
+refresh() {
+    local P='' H='' said name version file size hash have free
+    # not in a qube that is based on the template: there it would be gone at the next start
+    [ -e /run/qubes/persistent-full ] || return 0
+    prepare
+    exec 9> "$STATE/lock"
+    flock -n 9 || return 0
+    rm -rf "$W"
+    trap 'rm -rf "$W"' EXIT
+    mkdir "$W"
+    # the way to the network that apt has here: Qubes' proxy for updates
+    eval "$(apt-config shell P Acquire::https::Proxy H Acquire::http::Proxy)"
+    P=${P:-$H}
+    if [ -n "$P" ] && [ "$P" != DIRECT ]; then export https_proxy=$P http_proxy=$P; fi
+
+    get "$URL/deb/InRelease" "$W/InRelease" 20000 120 && get "$URL/deb/Packages" "$W/Packages" 5000000 300 || { say "the lists could not be fetched"; return 1; }
+    said=$(gpgv --keyring "$HERE/key.gpg" --status-fd 1 --output "$W/Release" "$W/InRelease" 2> /dev/null) &&
+        ! grep -Eq '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG) ' <<< "$said" &&
+        grep -q "^\[GNUPG:\] VALIDSIG .*$KEY\$" <<< "$said" || { say "THE SIGNATURE OF THE LISTS IS NOT GOOD"; return 1; }
+    grep -q "^ $(sum "$W/Packages") [0-9]* Packages\$" "$W/Release" || { say "the lists do not belong together"; return 1; }
+    [ "$(day "$W/Release")" -ge "$(day "$STATE/repo/Release")" ] || { say "the server has older lists than before"; return 1; }
+
+    # NAME VERSION FILE SIZE SHA256 of the newest version of each package
+    awk '/^$/ { print p, v, f, s, h; p = "" } { x[$1] = $2 } $1 == "Package:" { p = $2 } $1 == "Version:" { v = $2 }
+         $1 == "Filename:" { f = $2 } $1 == "Size:" { s = $2 } $1 == "SHA256:" { h = $2 } END { if (p) print p, v, f, s, h }' "$W/Packages" > "$W/all"
+    release "$W/Packages" "$(sed -n 's/^Date: //p' "$W/Release")" > "$W/ours"
+    : > "$W/wanted"
+    while read -r name version file size hash; do
+        have=$(dpkg-query -W -f '${db:Status-Status} ${Version}' "$name" 2> /dev/null | sed -n 's/^installed //p') || true
+        [ -n "$have" ] && dpkg --compare-versions "$version" gt "$have" || continue
+        ! awk -v n="$name" '$1 == n { print $2 }' "$W/all" | while read -r v; do ! dpkg --compare-versions "$v" gt "$version" || echo newer; done | grep . > /dev/null || continue
+        [[ $file =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.deb$ && $size =~ ^[0-9]{1,10}$ ]] || { say "a strange name or size for $name"; return 1; }
+        echo "$file" >> "$W/wanted"
+        if [ -e "$STATE/repo/$file" ] && [ "$(sum "$STATE/repo/$file")" = "$hash" ]; then continue; fi
+        free=$(df -m --output=avail "$STATE" | tail -n 1)
+        [ "$free" -gt $((size / 1048576 * 3 + KEEP_FREE_MIB)) ] || { say "too little room for $name $version: $free MiB"; return 1; }
+        say "fetching $name $version"
+        get "$FILES/$file" "$W/$file" "$size" 7200 || { say "$name $version could not be fetched"; return 1; }
+        [ "$(sum "$W/$file")" = "$hash" ] || { say "$file IS NOT THE ONE THAT WAS SIGNED"; return 1; }
+        mv "$W/$file" "$STATE/repo/$file"
+    done < "$W/all"
+    chmod 0644 "$W"/{Packages,ours}
+    mv "$W/Packages" "$STATE/repo/Packages"
+    mv "$W/ours" "$STATE/repo/Release"
+    for file in "$STATE"/repo/*.deb; do
+        [ ! -e "$file" ] || grep -qxF "${file##*/}" "$W/wanted" || rm "$file"
+    done
+}
+
+case ${1-} in
+    --prepare) prepare; exit 0 ;;
+    --now) refresh; exit 0 ;;
+esac
+[ "$(id -u)" = 0 ] || { say "run as root" >&2; exit 1; }
+# as a program of its own: in a function before "||", bash would go on after a failure
+"$0" --now || say "Debian's updates go on; ours stay as they were"

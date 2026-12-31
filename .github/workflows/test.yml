@@ -1,0 +1,24 @@
+# The tools and the package of this repository, tested with a key that is thrown away. Nothing is published.
+name: test
+on:
+  push:
+    paths-ignore: ["*.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends rpm createrepo-c gpg gpg-agent gpgv shellcheck > /dev/null
+          shellcheck -S warning *.sh shared/make.sh test/*.sh || true
+          git clone -q --depth 1 -b v4.3.26 https://github.com/QubesOS/qubes-core-admin-linux ~/qubes
+          sudo test/run.sh ~/qubes
+      # what runs on real Qubes, first with stand-ins; this machine is the template
+      - run: |
+          sudo mkdir -p /run/qubes; sudo touch /run/qubes/persistent-full
+          sudo bash -c 'W=$(mktemp -d /tmp/oq.XXXXXX); export Q=$W/q; mkdir -p $Q/debian; . test/stand-ins.sh; test/on-qubes.sh debian'
